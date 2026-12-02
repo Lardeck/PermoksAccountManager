@@ -592,8 +592,8 @@ local function UpdatePlayerSpecialization(charInfo)
 	end
 end
 
-local function UpdatePlayerLevel(charInfo, level)
-	charInfo.charLevel = level or UnitLevel("player")
+local function UpdatePlayerLevel(charInfo)
+	charInfo.charLevel = UnitLevel("player")
 	charInfo.xpPercentage = UnitXP("player") / UnitXPMax("player")
 end
 
