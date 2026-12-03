@@ -1357,7 +1357,7 @@ function PermoksAccountManager:UpdateAltAnchors(category, columnFrame, customAnc
 	columnFrame.altColumns[category] = columnFrame.altColumns[category] or {}
 
 	local db = self.db.global
-	local altDataForPage = self.pages[db.currentPage or 1]
+	local altDataForPage = self.pages and self.pages[db.currentPage or 1]
 	if not altDataForPage then
 		return
 	end

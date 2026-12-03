@@ -1710,8 +1710,7 @@ end
 
 local function GetQuestInfo(questLogIndex)
 	if not PermoksAccountManager.isRetail and not PermoksAccountManager.isForever then
-		local title, _, _, isHeader, _, _, frequency, questID, _, _, _, _, _, _, _, isHidden =
-			GetQuestLogTitle(questLogIndex)
+		local title, _, _, isHeader, _, _, frequency, questID, _, _, _, _, _, _, _, isHidden = GetQuestLogTitle(questLogIndex)
 		return { title = title, isHeader = isHeader, frequency = frequency, isHidden = isHidden, questID = questID }
 	else
 		return C_QuestLog.GetInfo and C_QuestLog.GetInfo(questLogIndex)
@@ -1757,8 +1756,7 @@ local function UpdateAllQuests(charInfo)
 				if info.covenant and covenant == info.covenant then
 					local sanctumTier
 					if info.sanctum and charInfo.sanctumInfo then
-						sanctumTier = charInfo.sanctumInfo[info.sanctum] and charInfo.sanctumInfo[info.sanctum].tier
-							or 0
+						sanctumTier = charInfo.sanctumInfo[info.sanctum] and charInfo.sanctumInfo[info.sanctum].tier or 0
 						questInfo["max" .. key] = max(1, sanctumTier)
 					end
 
@@ -1795,14 +1793,7 @@ local function UpdateAllHiddenQuests(charInfo)
 						end
 						charInfo.questInfo[questType].hidden[key][questID] = isComplete or nil
 
-						if
-							warbandInfo
-							and questData.warband
-							and warbandInfo.questInfo[questType]
-							and warbandInfo.questInfo[questType].hidden
-							and warbandInfo.questInfo[questType].hidden[key]
-							and not warbandInfo.questInfo[questType].hidden[key][questID]
-						then
+						if warbandInfo and questData.warband and warbandInfo.questInfo[questType] and warbandInfo.questInfo[questType].hidden and warbandInfo.questInfo[questType].hidden[key] and not warbandInfo.questInfo[questType].hidden[key][questID] then
 							warbandInfo.questInfo[questType].hidden[key][questID] = isComplete or nil
 						end
 					end
@@ -1830,8 +1821,7 @@ end
 -- classic function
 local function AddQuest(_, questID, questLogIndex, questInfo)
 	local self = PermoksAccountManager
-	local questLogIndex = questLogIndex
-		or (self.isBC and GetQuestLogIndexByID(questID) or C_QuestLog.GetLogIndexForQuestID(questID))
+	local questLogIndex = questLogIndex or (self.isBC and GetQuestLogIndexByID(questID) or C_QuestLog.GetLogIndexForQuestID(questID))
 	if questLogIndex then
 		local questInfo = questInfo or GetQuestInfo(questLogIndex)
 		self.db.global.quests[questID] = { frequency = questInfo.frequency, name = questInfo.title }
@@ -1847,8 +1837,7 @@ end
 
 -- classic function
 local function UpdateCurrentlyActiveQuests(charInfo)
-	local numQuests = C_QuestLog and C_QuestLog.GetNumQuestLogEntries and C_QuestLog.GetNumQuestLogEntries()
-		or GetNumQuestLogEntries()
+	local numQuests = C_QuestLog and C_QuestLog.GetNumQuestLogEntries and C_QuestLog.GetNumQuestLogEntries() or GetNumQuestLogEntries()
 	local info
 	for questLogIndex = 1, numQuests do
 		info = GetQuestInfo(questLogIndex)
@@ -1937,10 +1926,6 @@ do
 	module:AddCustomLabelType("worldquest", CreateWorldQuestString, true, "completedWorldQuests")
 end
 
-if PermoksAccountManager.isCata then
-	tinsert(payload.events.QUEST_LOG_UPDATE, UpdateCataDailies)
-end
-
 function PermoksAccountManager:FindQuestKeyByQuestID(questID)
 	for key, quests in pairs(self.quests) do
 		if quests[questID] then
@@ -1994,12 +1979,7 @@ function PermoksAccountManager:CreateQuestString(questInfo, numDesired, replaceW
 end
 
 function PermoksAccountManager:QuestTooltip_OnEnter(button, alt_data, column)
-	if
-		not alt_data
-		or not alt_data.questInfo
-		or not alt_data.questInfo[column.reset]
-		or not alt_data.questInfo[column.reset][column.visibility]
-	then
+	if not alt_data or not alt_data.questInfo or not alt_data.questInfo[column.reset] or not alt_data.questInfo[column.reset][column.visibility] then
 		return
 	end
 	local info = alt_data.questInfo[column.questType][column.visibility][column.key]
@@ -2011,8 +1991,7 @@ function PermoksAccountManager:QuestTooltip_OnEnter(button, alt_data, column)
 	local completedByName = {}
 	for questId, isComplete in pairs(info) do
 		if isComplete and quests[questId] and quests[questId].name then
-			completedByName[quests[questId].name] = completedByName[quests[questId].name]
-				or { num = 0, total = quests[questId].total }
+			completedByName[quests[questId].name] = completedByName[quests[questId].name] or { num = 0, total = quests[questId].total }
 			completedByName[quests[questId].name].num = completedByName[quests[questId].name].num + 1
 		end
 	end
@@ -2031,12 +2010,7 @@ function PermoksAccountManager:QuestTooltip_OnEnter(button, alt_data, column)
 end
 
 function PermoksAccountManager:CompletedQuestsTooltip_OnEnter(button, altData, column, key)
-	if
-		not altData
-		or not altData.questInfo
-		or not altData.questInfo[column.questType]
-		or not altData.questInfo[column.questType][column.visibility]
-	then
+	if not altData or not altData.questInfo or not altData.questInfo[column.questType] or not altData.questInfo[column.questType][column.visibility] then
 		return
 	end
 	local info = altData.questInfo[column.questType][column.visibility][column.key or key]
@@ -2065,11 +2039,8 @@ function PermoksAccountManager:CompletedQuestsTooltip_OnEnter(button, altData, c
 
 				if name then
 					if questInfo.achievementID and questInfo.criteriaID then
-						local completed =
-							select(3, GetAchievementCriteriaInfoByID(questInfo.achievementID, questInfo.criteriaID))
-						local achievementString = completed
-								and string.format("|cFF%s%s|r", COLOR_COMPLETED, column.achievementString)
-							or string.format("|cFF%s%s|r", COLOR_NOT_COMPLETED, column.achievementString)
+						local completed = select(3, GetAchievementCriteriaInfoByID(questInfo.achievementID, questInfo.criteriaID))
+						local achievementString = completed and string.format("|cFF%s%s|r", COLOR_COMPLETED, column.achievementString) or string.format("|cFF%s%s|r", COLOR_NOT_COMPLETED, column.achievementString)
 						tooltip:AddLine(string.format("|cFF%s%s|r", color, name), achievementString)
 					else
 						tooltip:AddLine(string.format("|cFF%s%s|r", color, name))
@@ -2128,12 +2099,7 @@ function PermoksAccountManager:CompletedWorldQuestsTooltip_OnEnter(button, altDa
 end
 
 function PermoksAccountManager:KnowledgeTooltip_OnEnter(button, altData, column, key)
-	if
-		not altData
-		or not altData.questInfo
-		or not altData.questInfo[column.questType]
-		or not altData.questInfo[column.questType][column.visibility]
-	then
+	if not altData or not altData.questInfo or not altData.questInfo[column.questType] or not altData.questInfo[column.questType][column.visibility] then
 		return
 	end
 	local info = altData.questInfo[column.questType][column.visibility][column.key or key]
@@ -2158,10 +2124,7 @@ function PermoksAccountManager:KnowledgeTooltip_OnEnter(button, altData, column,
 					professionItems[questInfoTbl.skillLineID] = professionItems[questInfoTbl.skillLineID] or {}
 
 					if questInfoTbl.item then
-						tinsert(
-							professionItems[questInfoTbl.skillLineID],
-							{ questID, questInfoTbl.item, info[questID] }
-						)
+						tinsert(professionItems[questInfoTbl.skillLineID], { questID, questInfoTbl.item, info[questID] })
 					end
 				end
 			end
@@ -2183,9 +2146,7 @@ function PermoksAccountManager:KnowledgeTooltip_OnEnter(button, altData, column,
 
 		local counter = professionCounter[skillLineID] or 0
 		local professionName = C_TradeSkillUI.GetProfessionInfoBySkillLineID(skillLineID).professionName
-		local maximum = column.professionRequired and column.professionRequired[skillLineID]
-			or column.tooltipRequired
-			or 2
+		local maximum = column.professionRequired and column.professionRequired[skillLineID] or column.tooltipRequired or 2
 		tooltip:AddLine(string.format("%s (%s)", professionName, self:CreateFractionString(counter, maximum)))
 
 		if #info > 0 then
@@ -2194,20 +2155,12 @@ function PermoksAccountManager:KnowledgeTooltip_OnEnter(button, altData, column,
 				local questID, itemID, isComplete = unpack(itemInfo)
 				local item = Item:CreateFromItemID(itemID)
 				if item:IsItemDataCached() then
-					tooltip:AddLine(
-						string.format("%s%s", CreateSimpleTextureMarkup(item:GetItemIcon()), item:GetItemLink()),
-						string.format("(%d)", questID),
-						isComplete and completedString[1] or completedString[2]
-					)
+					tooltip:AddLine(string.format("%s%s", CreateSimpleTextureMarkup(item:GetItemIcon()), item:GetItemLink()), string.format("(%d)", questID), isComplete and completedString[1] or completedString[2])
 				else
 					local y, x = tooltip:AddLine()
 					item:ContinueOnItemLoad(function()
 						if tooltip:IsAcquiredBy(addonName .. "Tooltip") then
-							tooltip:SetCell(
-								y,
-								1,
-								string.format("%s%s", CreateSimpleTextureMarkup(item:GetItemIcon()), item:GetItemLink())
-							)
+							tooltip:SetCell(y, 1, string.format("%s%s", CreateSimpleTextureMarkup(item:GetItemIcon()), item:GetItemLink()))
 							tooltip:SetCell(y, 2, string.format("(%d)", questID))
 							tooltip:SetCell(y, 3, isComplete and completedString[1] or completedString[2])
 						end
@@ -2224,16 +2177,11 @@ function PermoksAccountManager:KnowledgeTooltip_OnEnter(button, altData, column,
 end
 
 function PermoksAccountManager:WOTLKDailyQuest_OnEnter(button, altData, labelRow, labelIdentifier)
-	if
-		(not altData or not altData.questInfo or not altData.questInfo[labelRow.questType])
-		or not labelRow
-		or not labelIdentifier
-	then
+	if (not altData or not altData.questInfo or not altData.questInfo[labelRow.questType]) or not labelRow or not labelIdentifier then
 		return
 	end
 
-	local info = altData[labelRow.questType][labelRow.visibility]
-		and altData[labelRow.questType][labelRow.visibility][labelIdentifier]
+	local info = altData[labelRow.questType][labelRow.visibility] and altData[labelRow.questType][labelRow.visibility][labelIdentifier]
 	if not info then
 		return
 	end
