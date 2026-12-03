@@ -1,4 +1,4 @@
-## Interface: 120007, 120100, 16001, 20503, 30403, 40400, 50500
+## Interface: 120107, 16001, 20503, 30403, 40400, 50500
 ## Title: Permoks Account Manager
 ## Author: Permok
 ## Version: @project-version@
@@ -56,4 +56,4 @@ modules\guild_attunements.lua [AllowLoadGameType tbc][ExcludeLoadGameType mainli
 
 PermoksAccountManager.lua
 options.lua
-api.lua [AllowLoadGameType standard][ExcludeLoadGameType camelot, classic]
+api.lua
