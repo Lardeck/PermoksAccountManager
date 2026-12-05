@@ -1507,14 +1507,14 @@ function PermoksAccountManager:LoadOptionsTemplate()
 						name = L["Name"],
 						type = "input",
 						validate = function(info, value)
-							if value:match("[%d%s%p%c]") then
+							if value:match(PermoksAccountManager.isForever and "[%d%p%c]" or "[%d%s%p%c]") then
 								return "Character names can only consist of letters."
 							end
 
 							return true
 						end,
 						set = function(info, value)
-							syncData.name = value
+							syncData.name = PermoksAccountManager.isForever and strtrim(value):gsub(" +", " ") or value
 						end,
 						get = function(info)
 							return syncData.name or ""
@@ -1525,8 +1525,7 @@ function PermoksAccountManager:LoadOptionsTemplate()
 						name = L["Realm (if different from current)"],
 						type = "input",
 						hidden = function()
-							local connectedRealms = GetAutoCompleteRealms()
-							return PermoksAccountManager.isBC or #connectedRealms == 0
+							return PermoksAccountManager.isForever or PermoksAccountManager.isBC or #GetAutoCompleteRealms() == 0
 						end,
 						validate = function(info, value)
 							if value:match("[^%a]") then
