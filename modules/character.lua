@@ -33,6 +33,12 @@ local labelRows = {
 		group = "character",
 		version = false,
 	},
+	exhaustion = {
+		label = "Rested",
+		type = "exhaustion",
+		group = "character",
+		version = false,
+	},
 	location = {
 		label = L["Location"],
 		data = function(alt_data)
@@ -250,21 +256,9 @@ local function GearScoreGetQuality(ItemScore)
 
 	for i = 0, 6 do
 		if (ItemScore > i * 1000) and (ItemScore <= ((i + 1) * 1000)) then
-			local Red = gsQuality[(i + 1) * 1000].Red["A"]
-				+ (
-					((ItemScore - gsQuality[(i + 1) * 1000].Red["B"]) * gsQuality[(i + 1) * 1000].Red["C"])
-					* gsQuality[(i + 1) * 1000].Red["D"]
-				)
-			local Blue = gsQuality[(i + 1) * 1000].Green["A"]
-				+ (
-					((ItemScore - gsQuality[(i + 1) * 1000].Green["B"]) * gsQuality[(i + 1) * 1000].Green["C"])
-					* gsQuality[(i + 1) * 1000].Green["D"]
-				)
-			local Green = gsQuality[(i + 1) * 1000].Blue["A"]
-				+ (
-					((ItemScore - gsQuality[(i + 1) * 1000].Blue["B"]) * gsQuality[(i + 1) * 1000].Blue["C"])
-					* gsQuality[(i + 1) * 1000].Blue["D"]
-				)
+			local Red = gsQuality[(i + 1) * 1000].Red["A"] + (((ItemScore - gsQuality[(i + 1) * 1000].Red["B"]) * gsQuality[(i + 1) * 1000].Red["C"]) * gsQuality[(i + 1) * 1000].Red["D"])
+			local Blue = gsQuality[(i + 1) * 1000].Green["A"] + (((ItemScore - gsQuality[(i + 1) * 1000].Green["B"]) * gsQuality[(i + 1) * 1000].Green["C"]) * gsQuality[(i + 1) * 1000].Green["D"])
+			local Green = gsQuality[(i + 1) * 1000].Blue["A"] + (((ItemScore - gsQuality[(i + 1) * 1000].Blue["B"]) * gsQuality[(i + 1) * 1000].Blue["C"]) * gsQuality[(i + 1) * 1000].Blue["D"])
 			-- we swap up blue and green because for some reason the coloring of level power works like that
 			return Red, Blue, Green, gsQuality[(i + 1) * 1000].Description
 		end
@@ -309,12 +303,7 @@ local function GearScoreGetItemScore(ItemLink)
 			Table = gsFormula["B"]
 		end
 		if (ItemRarity >= 2) and (ItemRarity <= 4) then
-			GearScore = floor(
-				((ItemLevel - Table[ItemRarity].A) / Table[ItemRarity].B)
-					* gsItemTypes[ItemEquipLoc].SlotMOD
-					* Scale
-					* QualityScale
-			)
+			GearScore = floor(((ItemLevel - Table[ItemRarity].A) / Table[ItemRarity].B) * gsItemTypes[ItemEquipLoc].SlotMOD * Scale * QualityScale)
 
 			if ItemLevel == 187.05 then
 				ItemLevel = 0
@@ -594,7 +583,24 @@ end
 
 local function UpdatePlayerLevel(charInfo)
 	charInfo.charLevel = UnitLevel("player")
-	charInfo.xpPercentage = UnitXP("player") / UnitXPMax("player")
+	charInfo.xpMax = UnitXPMax("player")
+	charInfo.xpPercentage = UnitXP("player") / charInfo.xpMax
+end
+
+local function UpdateExhaustion(charInfo)
+	charInfo.exhaustion = GetXPExhaustion() or 0
+end
+
+local function UpdateResting(charInfo)
+	charInfo.isResting = IsResting()
+end
+
+local function UpdateWellRestedRank(charInfo)
+	local configID = C_Traits and C_Traits.GetConfigIDByTreeID and C_Traits.GetConfigIDByTreeID(1188)
+	local node = configID and C_Traits.GetNodeInfo(configID, 110301)
+
+	print(node and node.activeRank)
+	charInfo.wellRestedRank = node and node.activeRank
 end
 
 local function UpdateLocation(charInfo)
@@ -616,6 +622,9 @@ local function Update(charInfo)
 
 	if not PermoksAccountManager.isRetail then
 		UpdatePlayerLevel(charInfo)
+		UpdateExhaustion(charInfo)
+		UpdateResting(charInfo)
+		UpdateWellRestedRank(charInfo)
 		UpdateLocation(charInfo)
 		UpdateFactionGroup(charInfo)
 	else
@@ -649,6 +658,25 @@ local function CreateCharacterLevelString(charLevel, xpPercentage)
 	else
 		return charLevel
 	end
+end
+
+local function CreateExhaustionString(guid, exhaustion, xpMax, isResting, logoutTime, wellRestedRank)
+	local isPlayer = guid == UnitGUID("player")
+
+	if not xpMax or not exhaustion then
+		return "-"
+	end
+
+	if not isPlayer and logoutTime then
+		local hours = math.max(0, time() - logoutTime) / 3600
+		local multiplier = 1 + 0.04 * (wellRestedRank or 0)
+		local ratePer8Hours = isResting and 0.05 or 0.0125
+		local gained = xpMax * ratePer8Hours * (hours / 8) * multiplier
+		local cap = xpMax * 1.5 * multiplier
+		exhaustion = math.floor(math.min(cap, exhaustion + gained))
+	end
+
+	return string.format("%.1f%%", exhaustion / xpMax * 100)
 end
 
 local function CreateFactionGroupString(factionGroup)
@@ -738,6 +766,9 @@ local payload = {
 		["ZONE_CHANGED_NEW_AREA"] = UpdateLocation,
 		["ZONE_CHANGED_INDOORS"] = UpdateLocation,
 		["ACCOUNT_MONEY"] = UpdateWarbankGold,
+		["UPDATE_EXHAUSTION"] = UpdateExhaustion,
+		["PLAYER_UPDATE_RESTING"] = UpdateResting,
+		["TRAIT_CONFIG_UPDATED"] = UpdateWellRestedRank,
 	},
 	unitEvents = {
 		["UNIT_INVENTORY_CHANGED,player"] = UpdateCharacterEquipOnce,
@@ -762,6 +793,7 @@ module:AddCustomLabelType("twkeystone", CreateTWKeystoneString, nil, "keyInfo")
 module:AddCustomLabelType("dungeonScore", CreateDungeonScoreString, true, "mythicScore")
 module:AddCustomLabelType("weeklyKey", CreateWeeklyString, nil, "vaultInfo")
 module:AddCustomLabelType("contract", CreateContractString, nil, "contractInfo")
+module:AddCustomLabelType("exhaustion", CreateExhaustionString, true, "guid", "exhaustion", "xpMax", "isResting", "logoutTime", "wellRestedRank")
 
 function PermoksAccountManager:CreateLocationString(mapId)
 	if not mapId then
@@ -784,8 +816,7 @@ function PermoksAccountManager:HighestKeyTooltip_OnEnter(button, alt_data)
 	local runPerDungeon = {}
 	for _, info in ipairs(alt_data.mythicPlusHistory) do
 		runPerDungeon[info.mapChallengeModeID] = runPerDungeon[info.mapChallengeModeID] or {}
-		runPerDungeon[info.mapChallengeModeID][info.level] = (runPerDungeon[info.mapChallengeModeID][info.level] or 0)
-			+ 1
+		runPerDungeon[info.mapChallengeModeID][info.level] = (runPerDungeon[info.mapChallengeModeID][info.level] or 0) + 1
 
 		tinsert(runs, info.level)
 	end
@@ -844,15 +875,7 @@ function PermoksAccountManager:CustomEquippedItemsTooltip_OnEnter(button, altDat
 	for _, equipmentSlot in ipairs(equipmentSlotOrdered) do
 		local item = altData.equippedItems[equipmentSlot]
 		if item then
-			if
-				(
-					not item.itemName
-					or not item.itemTexture
-					or not item.itemQuality
-					or not item.itemLink
-					or not item.itemSlot
-				) and item.itemID
-			then
+			if (not item.itemName or not item.itemTexture or not item.itemQuality or not item.itemLink or not item.itemSlot) and item.itemID then
 				local itemObject = Item:CreateFromItemID(item.itemID)
 				local y, x = tooltip:AddLine()
 				itemObject:ContinueOnItemLoad(function()
@@ -864,30 +887,11 @@ function PermoksAccountManager:CustomEquippedItemsTooltip_OnEnter(button, altDat
 
 					if tooltip:IsAcquiredBy(addonName .. "Tooltip") then
 						tooltip:SetCell(y, 1, string.format("%s:", item.itemSlot))
-						tooltip:SetCell(
-							y,
-							2,
-							string.format(
-								"|T%d:0|t|c%s[%s]|r [%s]",
-								item.itemTexture,
-								ITEM_QUALITY_COLORS[item.itemQuality].color:GenerateHexColor(),
-								item.itemName,
-								item.itemLevel or "N/A"
-							)
-						)
+						tooltip:SetCell(y, 2, string.format("|T%d:0|t|c%s[%s]|r [%s]", item.itemTexture, ITEM_QUALITY_COLORS[item.itemQuality].color:GenerateHexColor(), item.itemName, item.itemLevel or "N/A"))
 					end
 				end)
 			else
-				tooltip:AddLine(
-					string.format("%s:", item.itemSlot),
-					string.format(
-						"|T%d:22|t|c%s[%s]|r [%s]",
-						item.itemTexture,
-						ITEM_QUALITY_COLORS[item.itemQuality].color:GenerateHexColor(),
-						item.itemName,
-						item.itemLevel or "N/A"
-					)
-				)
+				tooltip:AddLine(string.format("%s:", item.itemSlot), string.format("|T%d:22|t|c%s[%s]|r [%s]", item.itemTexture, ITEM_QUALITY_COLORS[item.itemQuality].color:GenerateHexColor(), item.itemName, item.itemLevel or "N/A"))
 			end
 		end
 	end

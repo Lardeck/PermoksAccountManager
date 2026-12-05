@@ -412,6 +412,8 @@ do
 
 		-- init databroker
 		self.db = LibStub("AceDB-3.0"):New("PermoksAccountManagerDB", defaultDB, true)
+		self.db.RegisterCallback(self, "OnDatabaseShutdown")
+		
 		PermoksAccountManager:RegisterChatCommand("pam", "HandleChatCommand")
 		PermoksAccountManager:HandleSecretPsst()
 		LibIcon:Register("PermoksAccountManager", PermoksAccountManagerLDB, self.db.profile.minimap)
@@ -436,6 +438,15 @@ do
 				end
 			end
 		end)
+	end
+
+	function PermoksAccountManager:OnDatabaseShutdown()
+		local charInfo = self.charInfo
+		if not charInfo or not charInfo.guid then
+			return
+		end
+
+		charInfo.logoutTime = time()
 	end
 
 	--- Not used right now.

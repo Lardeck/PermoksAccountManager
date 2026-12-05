@@ -48,11 +48,10 @@ function ModuleMixin:GenerateLabelArgs(altData, labelType, update)
 		return self.labelArgs[labelType][labelArgKey]
 	end
 
-	local args = {}
-	for _, key in ipairs(self.labelFunctions[labelType].args) do
-		if altData[key] then
-			tinsert(args, altData[key])
-		end
+	local keys = self.labelFunctions[labelType].args
+	local args = { n = #keys }
+	for index, key in ipairs(keys) do
+		args[index] = altData[key]
 	end
 
 	self.labelArgs[labelType][labelArgKey] = args
