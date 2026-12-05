@@ -5,14 +5,6 @@ local requestedAccepts = {}
 local requestedSyncs = {}
 local activeTargets = {}
 local pendingUpdates = {}
-local suppressNotFoundUntil = 0
-
-local notFoundPattern = "^" .. ERR_CHAT_PLAYER_NOT_FOUND_S:gsub("([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1"):gsub("%%%%s", ".+") .. "$"
-ChatFrameUtil.AddMessageEventFilter("CHAT_MSG_SYSTEM", function(_, _, msg)
-	if GetTime() < suppressNotFoundUntil and not issecretvalue(msg) and msg:match(notFoundPattern) then
-		return true
-	end
-end)
 
 local function GetCharacterName(altData, realm)
 	if PermoksAccountManager.isForever then
@@ -128,8 +120,9 @@ function PermoksAccountManager:ProcessAccountMessage(prefix, msg, channel, sende
 			local pending = pendingUpdates[accountName]
 			if pending then
 				pendingUpdates[accountName] = nil
-				local message = { type = "updateaccount", account = db.accounts.main, login = pending == 1 and 1 or nil }
-				self:SendInfo("updateaccount", accountsPrefix, message, "WHISPER", sender, true, true)
+				local isLogin = pending == 1
+				local message = { type = "updateaccount", account = db.accounts.main, login = isLogin and 1 or nil }
+				self:SendInfo("updateaccount", accountsPrefix, message, "WHISPER", sender, isLogin, true)
 			end
 		elseif msgType == "updateaccount" then
 			if deserializedMsg.account then
@@ -308,15 +301,13 @@ function PermoksAccountManager:SendAccountUpdates(isLogin)
 	local realm = GetNormalizedRealmName()
 	local connectedRealms = not self.isForever and GetAutoCompleteRealms()
 	local message = { type = "updateaccount", account = db.accounts.main, login = isLogin and 1 }
-	local sentAny = false
 
 	for accountName, accountInfo in pairs(db.accounts) do
 		if accountName ~= "main" then
 			local target = onlineTargets[accountName]
 			if target then
-				self:SendInfo("updateaccount", accountsPrefix, message, "WHISPER", target, isLogin or sentAny, true)
-				sentAny = true
-			else
+				self:SendInfo("updateaccount", accountsPrefix, message, "WHISPER", target, isLogin, true)
+			elseif not pendingUpdates[accountName] then
 				local candidates = {}
 				for _, altData in pairs(accountInfo.data) do
 					if self.isForever or altData.realm == realm or tContains(connectedRealms, altData.realm) then
@@ -327,19 +318,26 @@ function PermoksAccountManager:SendAccountUpdates(isLogin)
 				if #candidates == 0 then
 					self:Print("Account Update failed: no synced characters found for", accountName)
 				else
-					pendingUpdates[accountName] = isLogin and 1 or 0
-					suppressNotFoundUntil = GetTime() + 3
-					self:Print("Searching for online character on", accountName, "...")
+					local pinged = false
 					for _, characterName in ipairs(candidates) do
-						self:SendInfo("ping", accountsPrefix, { type = "ping" }, "WHISPER", characterName, true)
-					end
-					C_Timer.After(3, function()
-						if pendingUpdates[accountName] then
-							pendingUpdates[accountName] = nil
-							activeTargets[accountName] = nil
-							PermoksAccountManager:Print("Account Update failed: no online character responded on", accountName)
+						if self:SendInfo("ping", accountsPrefix, { type = "ping" }, "WHISPER", characterName, isLogin) then
+							pinged = true
 						end
-					end)
+					end
+
+					if not pinged then
+						self:Print("Account Update failed: please wait before sending again.")
+					else
+						pendingUpdates[accountName] = isLogin and 1 or 0
+						self:Print("Searching for online character on", accountName, "...")
+						C_Timer.After(3, function()
+							if pendingUpdates[accountName] then
+								pendingUpdates[accountName] = nil
+								activeTargets[accountName] = nil
+								PermoksAccountManager:Print("Account Update failed: no online character responded on", accountName)
+							end
+						end)
+					end
 				end
 			end
 		end
@@ -361,7 +359,7 @@ function PermoksAccountManager:SendCharacterUpdate(key)
 
 	local message = { type = "updatecharacter", guid = self:GetGUID(), key = key, info = charInfo[key] }
 	for _, target in pairs(activeTargets) do
-		self:SendInfo("updatecharacter", accountsPrefix, message, "WHISPER", target, true)
+		self:SendInfo("updatecharacter:" .. key, accountsPrefix, message, "WHISPER", target)
 	end
 end
 

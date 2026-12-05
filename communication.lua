@@ -3,11 +3,20 @@ local AceComm = LibStub("AceComm-3.0")
 local CTL = ChatThrottleLib
 
 local MAX_CHUNK_PAYLOAD = 239 -- 255 minus max header "\0059999:9999:9999:" (16 bytes)
+local SEND_COOLDOWN = 60
 
 local lastTimeSend = {}
 local registeredCallbacks = {}
 local incomingBuffers = {}
 local nextMessageID = random(0, 9999)
+local suppressNotFound = {}
+
+ChatFrameUtil.AddMessageEventFilter("CHAT_MSG_SYSTEM", function(_, _, msg)
+	if not issecretvalue(msg) and suppressNotFound[msg] then
+		suppressNotFound[msg] = suppressNotFound[msg] > 1 and suppressNotFound[msg] - 1 or nil
+		return true
+	end
+end)
 
 local commFrame = CreateFrame("Frame")
 commFrame:RegisterEvent("CHAT_MSG_ADDON")
@@ -20,6 +29,7 @@ commFrame:SetScript("OnEvent", function(_, _, prefix, message, distribution, sen
 	local msgID, index, total, payload = strsplit(":", message, 4)
 	index, total = tonumber(index), tonumber(total)
 	sender = Ambiguate(sender, "none")
+	suppressNotFound[string.format(ERR_CHAT_PLAYER_NOT_FOUND_S, sender)] = nil
 
 	if total == 1 then
 		return callback(prefix, payload, distribution, sender)
@@ -67,6 +77,10 @@ local function SendChunkedMessage(prefix, text, channel, target, useCallback, is
 	local queueName = target and (prefix .. ":" .. target) or prefix
 	local completed, failed, lastResult = 0, 0, nil
 
+	if channel == "WHISPER" and target then
+		suppressNotFound[string.format(ERR_CHAT_PLAYER_NOT_FOUND_S, target)] = total
+	end
+
 	local function onChunkSent(_, didSend, sendResult)
 		completed = completed + 1
 		if not didSend then
@@ -98,9 +112,13 @@ function PermoksAccountManager:SendInfo(type, prefix, msg, channel, target, over
 	if not msg then
 		return
 	end
-	if not overrideLimit and GetTime() - (lastTimeSend[type] or 0) < 5 then
+
+	target = target and Ambiguate(target, "none")
+	local cooldownKey = target and (type .. ":" .. target) or type
+	local elapsed = GetTime() - (lastTimeSend[cooldownKey] or 0)
+	if not overrideLimit and elapsed < SEND_COOLDOWN then
 		if useCallback then
-			self:Print("Failed to send data: please wait a few seconds before sending again.")
+			self:Print(string.format("Failed to send data: please wait %d seconds before sending again.", ceil(SEND_COOLDOWN - elapsed)))
 		end
 		return
 	end
@@ -112,7 +130,6 @@ function PermoksAccountManager:SendInfo(type, prefix, msg, channel, target, over
 		return
 	end
 
-	target = target and Ambiguate(target, "none")
 	if useCallback then
 		self:Print(string.format("Try sending data to %s ...", target or channel))
 	end
@@ -120,8 +137,12 @@ function PermoksAccountManager:SendInfo(type, prefix, msg, channel, target, over
 	if registeredCallbacks[prefix] then
 		SendChunkedMessage(prefix, encoded, channel, target or nil, useCallback, isSynch)
 	else
+		if channel == "WHISPER" and target then
+			suppressNotFound[string.format(ERR_CHAT_PLAYER_NOT_FOUND_S, target)] = 1
+		end
 		AceComm:SendCommMessage(prefix, encoded, channel, target or nil)
 	end
 
-	lastTimeSend[type] = GetTime()
+	lastTimeSend[cooldownKey] = GetTime()
+	return true
 end
