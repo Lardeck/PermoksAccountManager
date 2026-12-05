@@ -174,8 +174,8 @@ function commands.KEYS(channel)
 	PermoksAccountManager:PostKeysIntoChat(channel)
 end
 
-function commands.ACCEPT(characterName)
-	PermoksAccountManager:AcceptSync(characterName)
+function commands.ACCEPT(characterName, surname)
+	PermoksAccountManager:AcceptSync(PermoksAccountManager.isForever and surname and NameUtil.GetFullNameWithoutRealm(characterName, surname) or characterName)
 end
 
 function commands.DEBUG()
