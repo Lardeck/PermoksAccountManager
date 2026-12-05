@@ -80,9 +80,9 @@ local function SendChunkedMessage(prefix, text, channel, target, useCallback, is
 			PermoksAccountManager[useCallback and "Print" or "Debug"](PermoksAccountManager, errMsg)
 		elseif useCallback then
 			if isSynch then
-				PermoksAccountManager:Print(string.format("%s done! This message has to appear on both accounts before you can reload or log out.", target))
+				PermoksAccountManager:Print(string.format("%s - data sent! This message has to appear on both accounts before you can reload or log out.", target))
 			elseif target then
-				PermoksAccountManager:Print(string.format("%s done!", target))
+				PermoksAccountManager:Print(string.format("%s - data sent!", target))
 			end
 		end
 	end
