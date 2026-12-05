@@ -599,7 +599,6 @@ local function UpdateWellRestedRank(charInfo)
 	local configID = C_Traits and C_Traits.GetConfigIDByTreeID and C_Traits.GetConfigIDByTreeID(1188)
 	local node = configID and C_Traits.GetNodeInfo(configID, 110301)
 
-	print(node and node.activeRank)
 	charInfo.wellRestedRank = node and node.activeRank
 end
 
