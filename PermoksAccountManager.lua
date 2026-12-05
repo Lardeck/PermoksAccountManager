@@ -1148,19 +1148,22 @@ function PermoksAccountManager:UpdateAccountButtons()
 	local db = self.db.global
 
 	local managerFrame = self.managerFrame
-	local accountDropdown = managerFrame.accountDropdown or AceGUI:Create("Dropdown")
+	local useMenuUtil = MenuUtil ~= nil
+	local accountDropdown = managerFrame.accountDropdown or (useMenuUtil and CreateFrame("DropdownButton", nil, managerFrame.topDragBar, "WowStyle1DropdownTemplate") or AceGUI:Create("Dropdown"))
 	if db.options.characters.combine then
-		accountDropdown.frame:Hide()
+		if accountDropdown.frame then
+			accountDropdown.frame:Hide()
+		else
+			accountDropdown:Hide()
+		end
 		return
 	end
 
 	if not managerFrame.accountDropdown then
 		managerFrame.accountDropdown = accountDropdown
-		--accountDropdown:SetLabel('Account')
 		accountDropdown:SetWidth(120)
-		accountDropdown:SetPoint("BOTTOMLEFT", managerFrame.topDragBar, "LEFT", 5, -12)
-		accountDropdown.frame:SetParent(managerFrame)
-		accountDropdown:SetCallback("OnValueChanged", function(_, _, accountKey)
+
+		local function onAccountSelected(accountKey)
 			PermoksAccountManager.db.global.currentPage = 1
 
 			if PermoksAccountManager.managerFrame.pageDropdown then
@@ -1174,12 +1177,42 @@ function PermoksAccountManager:UpdateAccountButtons()
 			PermoksAccountManager:UpdateStrings(1, "general")
 			PermoksAccountManager:UpdatePageButtons()
 			PermoksAccountManager:UpdateManagerFrameSize()
-		end)
+		end
+
+		if useMenuUtil then
+			accountDropdown:SetPoint("LEFT", managerFrame.topDragBar, "LEFT", 5, 0)
+			accountDropdown:SetupMenu(function(_, rootDescription)
+				local function isSelected(accountKey)
+					return (PermoksAccountManager.account or db.accounts.main) == db.accounts[accountKey]
+				end
+				for accountName, accountInfo in
+					self.spairs(db.accounts, function(t, a, b)
+						return a == "main"
+					end)
+				do
+					rootDescription:CreateRadio(accountInfo.name, isSelected, onAccountSelected, accountName)
+				end
+			end)
+		else
+			--accountDropdown:SetLabel('Account')
+			accountDropdown:SetPoint("BOTTOMLEFT", managerFrame.topDragBar, "LEFT", 5, -12)
+			accountDropdown.frame:SetParent(managerFrame)
+			accountDropdown:SetCallback("OnValueChanged", function(_, _, accountKey)
+				onAccountSelected(accountKey)
+			end)
+		end
 	end
 	managerFrame.accountButtons = managerFrame.accountButtons or {}
 
+	if useMenuUtil then
+		accountDropdown:CloseMenu()
+		accountDropdown:GenerateMenu()
+		return
+	end
+
 	local accountList = {}
 	local accountOrder = {}
+	local selectedAccountKey = "main"
 	for accountName, accountInfo in
 		self.spairs(db.accounts, function(t, a, b)
 			return a == "main"
@@ -1187,11 +1220,14 @@ function PermoksAccountManager:UpdateAccountButtons()
 	do
 		accountList[accountName] = accountInfo.name
 		tinsert(accountOrder, accountName)
+		if self.account == accountInfo then
+			selectedAccountKey = accountName
+		end
 	end
 
 	accountDropdown:Fire("OnClose")
 	accountDropdown:SetList(accountList, accountOrder)
-	accountDropdown:SetValue("main")
+	accountDropdown:SetValue(selectedAccountKey)
 end
 
 function PermoksAccountManager:UpdatePageButtons()
