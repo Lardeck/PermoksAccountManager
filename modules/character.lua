@@ -3,6 +3,9 @@ local L = LibStub("AceLocale-3.0"):GetLocale(addonName)
 local LibQTip = LibStub("LibQTip-1.0")
 local equipmentUpdated = false
 
+local restingString = "|cFF00FF00(Resting)|r"
+local notRestingString = "|cFFFF0000(Not Resting)|r"
+
 local module = "character"
 local labelRows = {
 	characterName = {
@@ -666,16 +669,28 @@ local function CreateExhaustionString(guid, exhaustion, xpMax, isResting, logout
 		return "-"
 	end
 
+	local currentExaustion = exhaustion
+
+	local multiplier = 1 + 0.04 * (wellRestedRank or 0)
+	local exhaustionCap = xpMax * 1.5 * multiplier
 	if not isPlayer and logoutTime then
 		local hours = math.max(0, time() - logoutTime) / 3600
-		local multiplier = 1 + 0.04 * (wellRestedRank or 0)
 		local ratePer8Hours = isResting and 0.05 or 0.0125
 		local gained = xpMax * ratePer8Hours * (hours / 8) * multiplier
-		local cap = xpMax * 1.5 * multiplier
-		exhaustion = math.floor(math.min(cap, exhaustion + gained))
+
+		currentExaustion = math.floor(math.min(exhaustionCap, exhaustion + gained))
 	end
 
-	return string.format("%.1f%%", exhaustion / xpMax * 100)
+	if exhaustionCap then
+		local exaustionColor = "00FF00"
+		if currentExaustion == exhaustionCap then
+			exaustionColor = "FF0000"
+		end
+
+		return string.format("|cFF%s%.1f%%|r/%d%% %s", exaustionColor, currentExaustion / xpMax * 100, exhaustionCap / xpMax * 100, isResting == true and restingString or isResting == false and notRestingString or "Login")
+	else
+		return string.format("%.1f%% %s", currentExaustion / xpMax * 100, isResting == true and restingString or isResting == false and notRestingString or "Login")
+	end
 end
 
 local function CreateFactionGroupString(factionGroup)
