@@ -12,10 +12,18 @@ local nextMessageID = random(0, 9999)
 local suppressNotFound = {}
 
 ChatFrameUtil.AddMessageEventFilter("CHAT_MSG_SYSTEM", function(_, _, msg)
-	if not issecretvalue(msg) and suppressNotFound[msg] then
-		suppressNotFound[msg] = suppressNotFound[msg] > 1 and suppressNotFound[msg] - 1 or nil
-		return true
+	local whisper = not issecretvalue(msg) and suppressNotFound[msg]
+	if not whisper then
+		return
 	end
+
+	whisper.remaining = whisper.remaining - 1
+	if whisper.remaining == 0 then
+		suppressNotFound[msg] = nil
+	end
+
+	PermoksAccountManager:AccountTargetNotFound(whisper.target)
+	return true
 end)
 
 local commFrame = CreateFrame("Frame")
@@ -78,7 +86,7 @@ local function SendChunkedMessage(prefix, text, channel, target, useCallback, is
 	local completed, failed, lastResult = 0, 0, nil
 
 	if channel == "WHISPER" and target then
-		suppressNotFound[string.format(ERR_CHAT_PLAYER_NOT_FOUND_S, target)] = total
+		suppressNotFound[string.format(ERR_CHAT_PLAYER_NOT_FOUND_S, target)] = { target = target, remaining = total }
 	end
 
 	local function onChunkSent(_, didSend, sendResult)
@@ -138,7 +146,7 @@ function PermoksAccountManager:SendInfo(type, prefix, msg, channel, target, over
 		SendChunkedMessage(prefix, encoded, channel, target or nil, useCallback, isSynch)
 	else
 		if channel == "WHISPER" and target then
-			suppressNotFound[string.format(ERR_CHAT_PLAYER_NOT_FOUND_S, target)] = 1
+			suppressNotFound[string.format(ERR_CHAT_PLAYER_NOT_FOUND_S, target)] = { target = target, remaining = 1 }
 		end
 		AceComm:SendCommMessage(prefix, encoded, channel, target or nil)
 	end

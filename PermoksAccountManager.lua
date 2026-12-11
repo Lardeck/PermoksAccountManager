@@ -83,6 +83,7 @@ local defaultDB = {
 		synchedCharacters = {},
 		blockedCharacters = {},
 		syncedAccountKeys = {},
+		accountRetryAfter = {},
 		customLabels = false,
 		options = {
 			buttons = {

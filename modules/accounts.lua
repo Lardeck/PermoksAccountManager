@@ -1,10 +1,28 @@
 local addonName, PermoksAccountManager = ...
 PermoksAccountManager.modules = {}
+
 local accountsPrefix = "PAM_ACCOUNTS"
+local OFFLINE_COOLDOWN = 15 * 60
+
 local requestedAccepts = {}
 local requestedSyncs = {}
 local activeTargets = {}
 local pendingUpdates = {}
+
+local function MarkAccountOffline(accountName)
+	activeTargets[accountName] = nil
+	PermoksAccountManager.db.global.accountRetryAfter[accountName] = GetServerTime() + OFFLINE_COOLDOWN
+end
+
+local function RecordAccountContact(accountName, sender)
+	local pending = pendingUpdates[accountName]
+
+	PermoksAccountManager.db.global.accountRetryAfter[accountName] = nil
+	activeTargets[accountName] = sender
+	pendingUpdates[accountName] = nil
+
+	return pending
+end
 
 local function GetCharacterName(altData, realm)
 	if PermoksAccountManager.isForever then
@@ -38,13 +56,15 @@ local function GetOnlineGUIDs()
 end
 
 local function FindOnlineTargets()
+	local db = PermoksAccountManager.db.global
 	local found = {}
 	local realm = GetNormalizedRealmName()
 	local connectedRealms = not PermoksAccountManager.isForever and GetAutoCompleteRealms()
 	local onlineGUIDs = GetOnlineGUIDs()
+	local now = GetServerTime()
 
-	for accountName, accountInfo in pairs(PermoksAccountManager.db.global.accounts) do
-		if accountName ~= "main" then
+	for accountName, accountInfo in pairs(db.accounts) do
+		if accountName ~= "main" and now >= (db.accountRetryAfter[accountName] or 0) and not pendingUpdates[accountName] then
 			for altGUID, altData in pairs(accountInfo.data) do
 				if PermoksAccountManager.isForever or altData.realm == realm or tContains(connectedRealms, altData.realm) then
 					local characterName = GetCharacterName(altData, realm)
@@ -52,6 +72,7 @@ local function FindOnlineTargets()
 					if onlineGUIDs[altGUID] or (friendInfo and friendInfo.connected) then
 						found[accountName] = characterName
 						activeTargets[accountName] = characterName
+						db.accountRetryAfter[accountName] = nil
 						break
 					end
 				end
@@ -81,14 +102,17 @@ end
 function PermoksAccountManager:ProcessAccountMessage(prefix, msg, channel, sender)
 	local db = self.db.global
 	local deserializedMsg = self:Deserialze(msg)
-	if not deserializedMsg or not deserializedMsg.type then
+	if not deserializedMsg or not deserializedMsg.type or db.blockedCharacters[sender] then
 		return
 	end
 
 	local msgType = deserializedMsg.type
+	local accountName = db.synchedCharacters[sender]
+	local pending
+
 	if msgType == "syncrequest" then
-		if db.blockedCharacters[sender] then
-			return
+		if accountName then
+			pending = RecordAccountContact(accountName, sender)
 		end
 
 		requestedAccepts[sender] = true
@@ -97,8 +121,9 @@ function PermoksAccountManager:ProcessAccountMessage(prefix, msg, channel, sende
 		if requestedSyncs[sender] then
 			self:Print(sender, "accepted the sync request.")
 			self:Print("Don't forget to use the 'Send Update' button if you add/remove characters afterwards.")
+
 			self:SyncCharacter(sender)
-			activeTargets[db.synchedCharacters[sender]] = sender
+			RecordAccountContact(db.synchedCharacters[sender], sender)
 
 			if deserializedMsg.account then
 				self:AddAccount(deserializedMsg.account, sender)
@@ -108,35 +133,35 @@ function PermoksAccountManager:ProcessAccountMessage(prefix, msg, channel, sende
 			self:Print(sender, "tried to sync with you.")
 		end
 	else
-		local accountName = db.synchedCharacters[sender]
-		if db.blockedCharacters[sender] or not accountName then
+		if not accountName then
 			return
 		end
-		activeTargets[accountName] = sender
 
 		if msgType == "ping" then
+			pending = RecordAccountContact(accountName, sender)
 			self:SendInfo("pong", accountsPrefix, { type = "pong" }, "WHISPER", sender, true)
 		elseif msgType == "pong" then
-			local pending = pendingUpdates[accountName]
-			if pending then
-				pendingUpdates[accountName] = nil
-				local isLogin = pending == 1
-				local message = { type = "updateaccount", account = db.accounts.main, login = isLogin and 1 or nil }
-				self:SendInfo("updateaccount", accountsPrefix, message, "WHISPER", sender, isLogin, true)
-			end
+			pending = RecordAccountContact(accountName, sender)
 		elseif msgType == "updateaccount" then
 			if deserializedMsg.account then
+				pending = RecordAccountContact(accountName, sender)
 				self:AddAccount(deserializedMsg.account, sender)
 
-				if deserializedMsg.login then
+				if deserializedMsg.login and not pending then
 					self:SendAccountUpdate(sender)
 				end
 			end
 		elseif msgType == "updatecharacter" then
-			if deserializedMsg.guid and deserializedMsg.key and deserializedMsg.info then
+			if deserializedMsg.guid and deserializedMsg.key and deserializedMsg.info ~= nil then
+				pending = RecordAccountContact(accountName, sender)
 				self:UpdateCharacter(sender, deserializedMsg.guid, deserializedMsg.key, deserializedMsg.info)
 			end
 		end
+	end
+
+	if pending then
+		local message = { type = "updateaccount", account = db.accounts.main, login = pending.isLogin and 1 or nil }
+		self:SendInfo("updateaccount", accountsPrefix, message, "WHISPER", sender, pending.isLogin, true)
 	end
 end
 
@@ -184,8 +209,9 @@ function PermoksAccountManager:AcceptSync(name)
 	end
 
 	self:SyncCharacter(name)
-	activeTargets[self.db.global.synchedCharacters[name]] = name
+	RecordAccountContact(self.db.global.synchedCharacters[name], name)
 	self:Print("Sync Accepted", name)
+
 	local message = { type = "syncaccepted", account = self.db.global.accounts.main }
 	self:SendInfo("syncaccepted", accountsPrefix, message, "WHISPER", name, true, true)
 end
@@ -225,13 +251,17 @@ function PermoksAccountManager:RemoveOldAccountData(accountName)
 		return
 	end
 
-	for characterName, oldAccountName in pairs(self.db.global.synchedCharacters) do
+	local db = self.db.global
+	for characterName, oldAccountName in pairs(db.synchedCharacters) do
 		if oldAccountName == accountName then
-			self.db.global.synchedCharacters[characterName] = nil
+			db.synchedCharacters[characterName] = nil
 		end
 	end
 
-	self.db.global.accounts[accountName] = nil
+	db.accounts[accountName] = nil
+	db.accountRetryAfter[accountName] = nil
+	activeTargets[accountName] = nil
+	pendingUpdates[accountName] = nil
 end
 
 function PermoksAccountManager:AddAccount(account, name)
@@ -262,6 +292,7 @@ end
 function PermoksAccountManager:UnsyncAccount(accountKey)
 	local db = self.db.global
 	db.syncedAccountKeys[accountKey] = nil
+	db.accountRetryAfter[accountKey] = nil
 	activeTargets[accountKey] = nil
 	pendingUpdates[accountKey] = nil
 
@@ -290,6 +321,63 @@ function PermoksAccountManager:SendAccountUpdate(name, force)
 	self:SendInfo("updateaccount", accountsPrefix, message, "WHISPER", name, force, force)
 end
 
+local function ProbeAccount(accountName, accountInfo, isLogin, missingTarget)
+	if pendingUpdates[accountName] then
+		return
+	end
+
+	local self = PermoksAccountManager
+	local realm = GetNormalizedRealmName()
+	local connectedRealms = not self.isForever and GetAutoCompleteRealms()
+	local forcePing = isLogin or missingTarget ~= nil
+	local hasCandidate, pinged = false, false
+
+	for _, altData in pairs(accountInfo.data) do
+		if self.isForever or altData.realm == realm or tContains(connectedRealms, altData.realm) then
+			local name = GetCharacterName(altData, realm)
+			if name ~= missingTarget then
+				hasCandidate = true
+				if self:SendInfo("ping", accountsPrefix, { type = "ping" }, "WHISPER", name, forcePing) then
+					pinged = true
+				end
+			end
+		end
+	end
+
+	if not hasCandidate then
+		MarkAccountOffline(accountName)
+		self:Print("Account Update failed: no reachable synced characters on", accountName)
+		return
+	end
+
+	if not pinged then
+		self:Print("Account Update failed: please wait before sending again.")
+		return
+	end
+
+	local pending = { isLogin = isLogin }
+	pendingUpdates[accountName] = pending
+	activeTargets[accountName] = nil
+
+	self:Print("Searching for online character on", accountName, "...")
+	C_Timer.After(3, function()
+		if pendingUpdates[accountName] == pending then
+			pendingUpdates[accountName] = nil
+			MarkAccountOffline(accountName)
+			self:Print("Account Update failed: no online character responded on", accountName)
+		end
+	end)
+end
+
+function PermoksAccountManager:AccountTargetNotFound(target)
+	local db = self.db.global
+	local accountName = db.synchedCharacters[target]
+	if activeTargets[accountName] == target and db.accounts[accountName] then
+		activeTargets[accountName] = nil
+		ProbeAccount(accountName, db.accounts[accountName], false, target)
+	end
+end
+
 function PermoksAccountManager:SendAccountUpdates(isLogin)
 	local db = self.db.global
 	if db.numAccounts == 1 then
@@ -298,47 +386,16 @@ function PermoksAccountManager:SendAccountUpdates(isLogin)
 	end
 
 	local onlineTargets = FindOnlineTargets()
-	local realm = GetNormalizedRealmName()
-	local connectedRealms = not self.isForever and GetAutoCompleteRealms()
+	local now = GetServerTime()
 	local message = { type = "updateaccount", account = db.accounts.main, login = isLogin and 1 }
 
 	for accountName, accountInfo in pairs(db.accounts) do
-		if accountName ~= "main" then
+		if accountName ~= "main" and now >= (db.accountRetryAfter[accountName] or 0) then
 			local target = onlineTargets[accountName]
 			if target then
 				self:SendInfo("updateaccount", accountsPrefix, message, "WHISPER", target, isLogin, true)
-			elseif not pendingUpdates[accountName] then
-				local candidates = {}
-				for _, altData in pairs(accountInfo.data) do
-					if self.isForever or altData.realm == realm or tContains(connectedRealms, altData.realm) then
-						tinsert(candidates, GetCharacterName(altData, realm))
-					end
-				end
-
-				if #candidates == 0 then
-					self:Print("Account Update failed: no synced characters found for", accountName)
-				else
-					local pinged = false
-					for _, characterName in ipairs(candidates) do
-						if self:SendInfo("ping", accountsPrefix, { type = "ping" }, "WHISPER", characterName, isLogin) then
-							pinged = true
-						end
-					end
-
-					if not pinged then
-						self:Print("Account Update failed: please wait before sending again.")
-					else
-						pendingUpdates[accountName] = isLogin and 1 or 0
-						self:Print("Searching for online character on", accountName, "...")
-						C_Timer.After(3, function()
-							if pendingUpdates[accountName] then
-								pendingUpdates[accountName] = nil
-								activeTargets[accountName] = nil
-								PermoksAccountManager:Print("Account Update failed: no online character responded on", accountName)
-							end
-						end)
-					end
-				end
+			else
+				ProbeAccount(accountName, accountInfo, isLogin)
 			end
 		end
 	end
@@ -352,8 +409,20 @@ function PermoksAccountManager:UpdateCharacter(name, guid, key, info)
 end
 
 function PermoksAccountManager:SendCharacterUpdate(key)
+	local db = self.db.global
 	local charInfo = self.charInfo
-	if self.db.global.numAccounts == 1 or not charInfo or not next(activeTargets) then
+	if db.numAccounts == 1 or not charInfo then
+		return
+	end
+
+	local now = GetServerTime()
+	for accountName, retryAfter in pairs(db.accountRetryAfter) do
+		if now >= retryAfter and db.accounts[accountName] then
+			ProbeAccount(accountName, db.accounts[accountName])
+		end
+	end
+
+	if not next(activeTargets) then
 		return
 	end
 

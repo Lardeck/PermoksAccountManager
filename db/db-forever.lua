@@ -42,7 +42,7 @@ local default_categories = {
 		optionGroup = "reputation",
 		childs = {},
 		childOrder = {},
-		enabled = true,
+		enabled = false,
 	},
 	lockouts = {
 		order = 3,
