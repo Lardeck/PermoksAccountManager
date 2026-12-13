@@ -576,7 +576,7 @@ end
 local function UpdatePlayerSpecialization(charInfo)
 	if GetSpecializationInfo then
 		charInfo.specInfo = { GetSpecializationInfo(GetSpecialization()) }
-	elseif GetTalentTabInfo then
+	elseif GetTalentTabInfo and GetPrimaryTalentTree then
 		local primaryTalentTree = GetPrimaryTalentTree()
 		if primaryTalentTree then
 			charInfo.specInfo = { GetTalentTabInfo(primaryTalentTree) }
