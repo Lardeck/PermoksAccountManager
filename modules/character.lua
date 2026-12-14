@@ -727,17 +727,31 @@ local function CreateTWKeystoneString(keyInfo)
 	return string.format("%s+%d", keyInfo.twKeyDungeon, keyInfo.twKeyLevel)
 end
 
+local scoreCurve
 local function CreateDungeonScoreString(score)
 	if not score then
 		return "-"
 	end
 
-	if PermoksAccountManager.db.global.options.useScoreColor then
-		local color = C_ChallengeMode.GetDungeonScoreRarityColor(score)
-		return color:WrapTextInColorCode(AbbreviateLargeNumbers(score))
-	else
-		return AbbreviateLargeNumbers(score)
+	local text = AbbreviateLargeNumbers(score)
+	local options = PermoksAccountManager.db.global.options
+	if not options.useScoreColor then
+		return text
+	elseif not options.useRaiderIOScoreColors then
+		return C_ChallengeMode.GetDungeonScoreRarityColor(score):WrapTextInColorCode(text)
 	end
+
+	if not scoreCurve then
+		scoreCurve = C_CurveUtil.CreateColorCurve()
+		scoreCurve:AddPoint(200, CreateColorFromHexString("ffffffff"))
+		scoreCurve:AddPoint(2200, CreateColorFromHexString("ff1eff00"))
+		scoreCurve:AddPoint(3075, CreateColorFromHexString("ff0070dd"))
+		scoreCurve:AddPoint(3450, CreateColorFromHexString("ffa335ee"))
+		scoreCurve:AddPoint(4000, CreateColorFromHexString("ffed646f"))
+		scoreCurve:AddPoint(4350, CreateColorFromHexString("ffff8000"))
+	end
+
+	return scoreCurve:Evaluate(score):WrapTextInColorCode(text)
 end
 
 local function CreateWeeklyString(vaultInfo)

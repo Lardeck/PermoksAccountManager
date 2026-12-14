@@ -126,6 +126,7 @@ local defaultDB = {
 			currencyIcons = true,
 			itemIcons = true,
 			useScoreColor = true,
+			useRaiderIOScoreColors = false,
 			showCurrentSpecIcon = true,
 			currentCharacterFirstPosition = false,
 			questCompletionString = "True",

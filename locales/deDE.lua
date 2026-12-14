@@ -198,6 +198,7 @@ L['Border Color'] = 'Rahmenfarbe'
 L['No Key'] = 'Kein Schlüssel'
 L['Experimental'] = 'Experimentell'
 L['Color Mythic+ Score'] = 'Färbe Mythic+ Score'
+L['Use RaiderIO Score Colors'] = 'RaiderIO-Farben für den Score verwenden'
 L['Background Color'] = 'Hintergrundfarbe'
 L['Hide Category when closing the manager.'] = true
 L['Quest Completion String'] = true

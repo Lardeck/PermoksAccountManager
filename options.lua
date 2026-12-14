@@ -92,14 +92,8 @@ end
 ---comment
 ---@param altGUID string
 function PermoksAccountManager:AddCharacterToOrderOptions(altGUID, altData, accountName)
-	local coloredName = altData.class
-			and RAID_CLASS_COLORS[altData.class]:WrapTextInColorCode(
-				(altData.name or "") .. ((altData.realm and "-" .. altData.realm) or "")
-			)
-		or ""
-	local factionIcon = altData.faction
-		and altData.faction ~= "Neutral"
-		and ("|T%s:%d:%d|t"):format(FACTION_LOGO_TEXTURES[PLAYER_FACTION_GROUP[altData.faction]], 0, 0)
+	local coloredName = altData.class and RAID_CLASS_COLORS[altData.class]:WrapTextInColorCode((altData.name or "") .. ((altData.realm and "-" .. altData.realm) or "")) or ""
+	local factionIcon = altData.faction and altData.faction ~= "Neutral" and ("|T%s:%d:%d|t"):format(FACTION_LOGO_TEXTURES[PLAYER_FACTION_GROUP[altData.faction]], 0, 0)
 
 	options.args.characters.args.customCharacterOrder.args[altGUID] = {
 		order = altData.order,
@@ -360,11 +354,7 @@ local function addCustomCategory(category, name, isDefault)
 
 			addCategoryToggle("default_categories_toggles", category, name, order)
 			addCategoryOptions("defaultCategories", nil, category, name, order)
-			createOrderOptionsForCategory(
-				PermoksAccountManager.db.global.options.defaultCategories[category],
-				"defaultCategories",
-				category
-			)
+			createOrderOptionsForCategory(PermoksAccountManager.db.global.options.defaultCategories[category], "defaultCategories", category)
 
 			selectDifferentTab("defaultCategories", category)
 			PermoksAccountManager:UpdateOrCreateCategoryButtons()
@@ -380,11 +370,7 @@ local function addCustomCategory(category, name, isDefault)
 
 		addCategoryToggle("custom_categories_toggles", category, name, order)
 		addCategoryOptions("customCategories", nil, category, name, order)
-		createOrderOptionsForCategory(
-			PermoksAccountManager.db.global.options.customCategories[category],
-			"customCategories",
-			category
-		)
+		createOrderOptionsForCategory(PermoksAccountManager.db.global.options.customCategories[category], "customCategories", category)
 
 		selectDifferentTab("customCategories", category)
 		PermoksAccountManager:UpdateOrCreateCategoryButtons()
@@ -409,10 +395,7 @@ local function createDefaultOptions()
 		else
 			if info.childs then
 				for i, child in pairs(info.childs) do
-					if
-						PermoksAccountManager.labelRows[child]
-						and not PermoksAccountManager.labelRows[child].hideOption
-					then
+					if PermoksAccountManager.labelRows[child] and not PermoksAccountManager.labelRows[child].hideOption then
 						args[child] = {
 							order = i,
 							type = "toggle",
@@ -422,11 +405,7 @@ local function createDefaultOptions()
 				end
 
 				for i, child in pairs(defaults.childs) do
-					if
-						not args[child]
-						and PermoksAccountManager.labelRows[child]
-						and not PermoksAccountManager.labelRows[child].hideOption
-					then
+					if not args[child] and PermoksAccountManager.labelRows[child] and not PermoksAccountManager.labelRows[child].hideOption then
 						args[child] = {
 							order = i,
 							type = "toggle",
@@ -449,11 +428,7 @@ local function createDefaultOptions()
 		end
 
 		addCategoryOptions("defaultCategories", args, category, info.name, info.order)
-		createOrderOptionsForCategory(
-			PermoksAccountManager.db.global.options.defaultCategories[category],
-			"defaultCategories",
-			category
-		)
+		createOrderOptionsForCategory(PermoksAccountManager.db.global.options.defaultCategories[category], "defaultCategories", category)
 	end
 
 	return numCategories
@@ -469,11 +444,7 @@ local function createCustomOptions()
 		end
 
 		addCategoryOptions("customCategories", nil, category, info.name, info.order)
-		createOrderOptionsForCategory(
-			PermoksAccountManager.db.global.options.customCategories[category],
-			"customCategories",
-			category
-		)
+		createOrderOptionsForCategory(PermoksAccountManager.db.global.options.customCategories[category], "customCategories", category)
 	end
 
 	return numCategories
@@ -491,9 +462,7 @@ local function CreateCustomLabelQuestKey(name)
 end
 
 local function CreateCustomLabelButton(labelInfo, options, labelOptionsTbl, labelIdentifier)
-	local labelIdentifier = labelIdentifier
-		or labelInfo.labelIdentifier
-		or string.format("custom_%s", labelInfo.name:lower())
+	local labelIdentifier = labelIdentifier or labelInfo.labelIdentifier or string.format("custom_%s", labelInfo.name:lower())
 	if PermoksAccountManager.labelRows[labelIdentifier] then
 		PermoksAccountManager:Print(labelInfo.name .. " already exists as a custom label.")
 		return
@@ -515,8 +484,7 @@ local function CreateCustomLabelButton(labelInfo, options, labelOptionsTbl, labe
 		type = labelInfo.type,
 		customId = labelInfo.id,
 		key = labelInfo.type ~= "quest" and labelInfo.id or nil,
-		group = labelInfo.type ~= "quest" and labelInfo.type
-			or string.format("reset%s%s", labelInfo.reset:sub(1, 1):upper(), labelInfo.reset:sub(2)),
+		group = labelInfo.type ~= "quest" and labelInfo.type or string.format("reset%s%s", labelInfo.reset:sub(1, 1):upper(), labelInfo.reset:sub(2)),
 		tooltip = labelInfo.type == "item",
 		version = WOW_PROJECT_ID,
 	}
@@ -539,8 +507,7 @@ local function CreateCustomLabelButton(labelInfo, options, labelOptionsTbl, labe
 		local key = CreateCustomLabelQuestKey(labelInfo.name)
 		if not PermoksAccountManager.quests[key] then
 			PermoksAccountManager.quests[key] = {}
-			PermoksAccountManager.quests[key][labelInfo.id] =
-				{ questType = labelInfo.reset, log = not labelInfo.hidden }
+			PermoksAccountManager.quests[key][labelInfo.id] = { questType = labelInfo.reset, log = not labelInfo.hidden }
 
 			local module, charInfo = PermoksAccountManager:GetPAMModule("quests")
 			if module and charInfo then
@@ -857,12 +824,7 @@ function PermoksAccountManager:LoadOptionsTemplate()
 						type = "execute",
 						name = "Trigger Weekly Reset",
 						func = function()
-							PermoksAccountManager:ResetAccount(
-								PermoksAccountManager.db.global,
-								PermoksAccountManager.account,
-								nil,
-								true
-							)
+							PermoksAccountManager:ResetAccount(PermoksAccountManager.db.global, PermoksAccountManager.account, nil, true)
 							C_UI.Reload()
 						end,
 						confirm = true,
@@ -873,11 +835,7 @@ function PermoksAccountManager:LoadOptionsTemplate()
 						type = "execute",
 						name = "Trigger Daily Reset",
 						func = function()
-							PermoksAccountManager:ResetAccount(
-								PermoksAccountManager.db.global,
-								PermoksAccountManager.account,
-								true
-							)
+							PermoksAccountManager:ResetAccount(PermoksAccountManager.db.global, PermoksAccountManager.account, true)
 							C_UI.Reload()
 						end,
 						confirm = true,
@@ -966,10 +924,7 @@ function PermoksAccountManager:LoadOptionsTemplate()
 					local parentKey = info[#info - 1]
 					PermoksAccountManager.db.global.options[parentKey][key] = value
 
-					if
-						key == "buttonWidth"
-						and PermoksAccountManager.db.global.options[parentKey].buttonTextWidth > value
-					then
+					if key == "buttonWidth" and PermoksAccountManager.db.global.options[parentKey].buttonTextWidth > value then
 						PermoksAccountManager.db.global.options[parentKey].buttonTextWidth = value
 					end
 
@@ -1009,8 +964,7 @@ function PermoksAccountManager:LoadOptionsTemplate()
 
 							options[parentKey][key] = value
 							options[parentKey].buttonWidth = max(value, options[parentKey].buttonWidth)
-							options.buttons.widthPerAlt =
-								max(options[parentKey].buttonWidth, options.buttons.widthPerAlt)
+							options.buttons.widthPerAlt = max(options[parentKey].buttonWidth, options.buttons.widthPerAlt)
 							PermoksAccountManager:UpdateAnchorsAndSize("general", true)
 						end,
 						min = 80,
@@ -1054,7 +1008,7 @@ function PermoksAccountManager:LoadOptionsTemplate()
 						end,
 					},
 					bgColor = {
-						order = 2,
+						order = 3,
 						type = "color",
 						name = L["Background Color"],
 						hasAlpha = true,
@@ -1195,8 +1149,7 @@ function PermoksAccountManager:LoadOptionsTemplate()
 							PermoksAccountManager:UpdateAnchorsAndSize("general")
 						end,
 						get = function(_)
-							return PermoksAccountManager.db.global.options.characters.sortByLesser and "lesser"
-								or "greater"
+							return PermoksAccountManager.db.global.options.characters.sortByLesser and "lesser" or "greater"
 						end,
 					},
 				},
@@ -1321,9 +1274,7 @@ function PermoksAccountManager:LoadOptionsTemplate()
 												return "You can only use letters, numbers, and colons (for now)."
 											elseif string.len(value) == 0 then
 												return "Can't create an empty category."
-											elseif
-												PermoksAccountManager.db.global.currentCategories[value:lower()].name
-											then
+											elseif PermoksAccountManager.db.global.currentCategories[value:lower()].name then
 												return "This category already exists."
 											end
 
@@ -1380,9 +1331,7 @@ function PermoksAccountManager:LoadOptionsTemplate()
 												return "You can only use letters, numbers, and colons (for now)."
 											elseif string.len(value) == 0 then
 												return "Can't create an empty category."
-											elseif
-												PermoksAccountManager.db.global.options.customCategories[value:lower()].name
-											then
+											elseif PermoksAccountManager.db.global.options.customCategories[value:lower()].name then
 												return "This category already exists."
 											end
 
@@ -1448,9 +1397,7 @@ function PermoksAccountManager:LoadOptionsTemplate()
 				get = getCategoryOrder,
 				validate = function(info, value)
 					local newOrder = tonumber(value)
-					return (not newOrder and "Please insert a number.")
-						or (newOrder <= 0 and "Please insert a number greater than 0")
-						or true
+					return (not newOrder and "Please insert a number.") or (newOrder <= 0 and "Please insert a number greater than 0") or true
 				end,
 				args = {},
 			},
@@ -1475,9 +1422,7 @@ function PermoksAccountManager:LoadOptionsTemplate()
 				get = getCategoryOrder,
 				validate = function(info, value)
 					local newOrder = tonumber(value)
-					return (not newOrder and "Please insert a number.")
-						or (newOrder <= 0 and "Please insert a number greater than 0")
-						or true
+					return (not newOrder and "Please insert a number.") or (newOrder <= 0 and "Please insert a number greater than 0") or true
 				end,
 				args = {},
 			},
@@ -1881,6 +1826,15 @@ end]]
 						name = L["Color Mythic+ Score"],
 						retailOnly = true,
 					},
+					useRaiderIOScoreColors = {
+						order = 4.5,
+						type = "toggle",
+						name = L["Use RaiderIO Score Colors"],
+						hidden = not PermoksAccountManager.isRetail,
+						disabled = function()
+							return not PermoksAccountManager.db.global.options.useScoreColor
+						end,
+					},
 					useOutline = {
 						order = 5,
 						type = "toggle",
@@ -2026,39 +1980,29 @@ do
 				local group = info.group or "other"
 				local groupInfo = PermoksAccountManager.groups[group]
 
-				labelTable[group] = labelTable[group]
-					or {
-						order = groupInfo.order,
-						type = "group",
-						name = groupInfo.label,
-						inline = true,
-						args = {},
-					}
+				labelTable[group] = labelTable[group] or {
+					order = groupInfo.order,
+					type = "group",
+					name = groupInfo.label,
+					inline = true,
+					args = {},
+				}
 
 				local name = info.label
 				if group == "currency" then
 					local globalCurrencyInfo = PermoksAccountManager.db.global.currencyInfo[info.key]
 					local currencyIcon = globalCurrencyInfo and globalCurrencyInfo.icon
 					if currencyIcon then
-						name = string.format(
-							"\124T%d:18:18\124t%s",
-							currencyIcon,
-							type(name) == "function" and name() or name
-						)
+						name = string.format("\124T%d:18:18\124t%s", currencyIcon, type(name) == "function" and name() or name)
 					end
 				elseif group == "item" and info.key then
-					name = string.format(
-						"\124T%d:18:18\124t %s",
-						C_Item.GetItemIconByID(info.key),
-						type(name) == "function" and name() or name
-					)
+					name = string.format("\124T%d:18:18\124t %s", C_Item.GetItemIconByID(info.key), type(name) == "function" and name() or name)
 				end
 
-				labelTable[group].args[key] = labelTable[group].args[key]
-					or {
-						type = "toggle",
-						name = name,
-					}
+				labelTable[group].args[key] = labelTable[group].args[key] or {
+					type = "toggle",
+					name = name,
+				}
 			end
 		end
 	end
