@@ -880,10 +880,6 @@ function PermoksAccountManager:OnLogin()
 	local db = self.db.global
 	local guid = self:GetGUID()
 	local level = UnitLevel("player")
-	local min_level = 1
-	if PermoksAccountManager.isRetail then
-		min_level = GetMaxLevelForExpansionLevel(GetExpansionLevel()) - 10
-	end
 
 	self.elvui = C_AddOns.IsAddOnLoaded("ElvUI")
 	self.ElvUI_Skins = self.elvui and ElvUI[1]:GetModule("Skins")
@@ -896,7 +892,7 @@ function PermoksAccountManager:OnLogin()
 	self.warbandData = db.accounts.main.warbandData
 	local data = self.account.data
 
-	if guid and (not data[guid] or not data[guid].name) and not self:isBlacklisted(guid) and not (level < min_level) then
+	if guid and (not data[guid] or not data[guid].name) and not self:isBlacklisted(guid) and level >= db.options.characters.minLevel then
 		db.alts = db.alts + 1
 		self:AddNewCharacter(self.account, guid)
 	end
