@@ -101,13 +101,7 @@ local defaultDB = {
 			},
 			characters = {
 				charactersPerPage = 6,
-				minLevel = function()
-					if PermoksAccountManager.isRetail then
-						return GetMaxLevelForExpansionLevel(GetExpansionLevel()) - 10
-					else
-						return 1
-					end
-				end,
+				minLevel = PermoksAccountManager.isRetail and GetMaxLevelForExpansionLevel(GetExpansionLevel()) - 10 or 1,
 				combine = false,
 				sortBy = "order",
 				sortByLesser = true,
