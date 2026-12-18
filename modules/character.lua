@@ -511,6 +511,45 @@ local function UpdateILevel(charInfo)
 	end
 end
 
+local upgradeTrackColors = {
+	[970] = "ffffffff", -- Explorer
+	[971] = "ff1eff00", -- Adventurer
+	[972] = "ff0070dd", -- Veteran
+	[973] = "ffb399ff", -- Champion
+	[974] = "ffed646f", -- Hero
+	[978] = "ffff8000", -- Myth
+}
+
+local upgradeTrackCurve
+local function GetItemUpgradeString(itemLink)
+	if not itemLink or not PermoksAccountManager.isRetail then
+		return
+	end
+
+	local itemUpgradeInfo = C_Item.GetItemUpgradeInfo(itemLink)
+	if not itemUpgradeInfo or itemUpgradeInfo.maxLevel <= 0 then
+		return
+	end
+
+	if not upgradeTrackCurve then
+		upgradeTrackCurve = C_CurveUtil.CreateColorCurve()
+		for trackID, hex in pairs(upgradeTrackColors) do
+			upgradeTrackCurve:AddPoint(trackID, CreateColorFromHexString(hex))
+		end
+	end
+
+	local trackID = itemUpgradeInfo.trackStringID
+	local track = itemUpgradeInfo.trackString and itemUpgradeInfo.trackString:match("^.[\128-\191]*") or ""
+	local rank = string.format("%d/%d", itemUpgradeInfo.currentLevel, itemUpgradeInfo.maxLevel)
+	local color = upgradeTrackColors[trackID] and upgradeTrackCurve:Evaluate(trackID) or CreateColorFromHexString("ff69ccf0")
+
+	if itemUpgradeInfo.currentLevel == itemUpgradeInfo.maxLevel then
+		return color:WrapTextInColorCode("[") .. "|cff00ff00" .. rank .. "|r" .. color:WrapTextInColorCode(track .. "]")
+	end
+
+	return color:WrapTextInColorCode("[" .. rank .. track .. "]")
+end
+
 local function UpdateEquip(charInfo, ...)
 	local equipmentSlot, isEmpty = ...
 
@@ -537,6 +576,7 @@ local function UpdateEquip(charInfo, ...)
 					itemID = itemID,
 					itemLink = itemLink,
 					itemSlot = _G[itemEquipLoc],
+					upgradeString = GetItemUpgradeString(itemLink),
 				}
 			end)
 		end
@@ -621,6 +661,7 @@ local function Update(charInfo)
 	UpdateGeneralData(charInfo)
 	UpdateGold(charInfo)
 	UpdateWarbankGold(charInfo)
+	UpdateCharacterEquip(charInfo)
 
 	if not PermoksAccountManager.isRetail then
 		UpdatePlayerLevel(charInfo)
@@ -900,9 +941,11 @@ function PermoksAccountManager:CustomEquippedItemsTooltip_OnEnter(button, altDat
 	tooltip:AddHeader("Equipment:")
 	tooltip:AddSeparator(2, 1, 1, 1)
 
+	local itemFormat = "|T%d:%d|t|c%s[%s]|r %s%s"
 	for _, equipmentSlot in ipairs(equipmentSlotOrdered) do
 		local item = altData.equippedItems[equipmentSlot]
 		if item then
+			local level = item.itemLevel and string.format("|cffffd100[%s]|r", item.itemLevel) or "|cffaaaaaa[N/A]|r"
 			if (not item.itemName or not item.itemTexture or not item.itemQuality or not item.itemLink or not item.itemSlot) and item.itemID then
 				local itemObject = Item:CreateFromItemID(item.itemID)
 				local y, x = tooltip:AddLine()
@@ -912,14 +955,17 @@ function PermoksAccountManager:CustomEquippedItemsTooltip_OnEnter(button, altDat
 					item.itemName = itemObject:GetItemName()
 					item.itemSlot = _G[itemObject:GetInventoryTypeName()]
 					item.itemTexture = itemObject:GetItemIcon()
+					item.upgradeString = GetItemUpgradeString(item.itemLink)
 
 					if tooltip:IsAcquiredBy(addonName .. "Tooltip") then
+						local upgrade = item.upgradeString and item.upgradeString .. " " or ""
 						tooltip:SetCell(y, 1, string.format("%s:", item.itemSlot))
-						tooltip:SetCell(y, 2, string.format("|T%d:0|t|c%s[%s]|r [%s]", item.itemTexture, ITEM_QUALITY_COLORS[item.itemQuality].color:GenerateHexColor(), item.itemName, item.itemLevel or "N/A"))
+						tooltip:SetCell(y, 2, string.format(itemFormat, item.itemTexture, 0, ITEM_QUALITY_COLORS[item.itemQuality].color:GenerateHexColor(), item.itemName, upgrade, level))
 					end
 				end)
 			else
-				tooltip:AddLine(string.format("%s:", item.itemSlot), string.format("|T%d:22|t|c%s[%s]|r [%s]", item.itemTexture, ITEM_QUALITY_COLORS[item.itemQuality].color:GenerateHexColor(), item.itemName, item.itemLevel or "N/A"))
+				local upgrade = item.upgradeString and item.upgradeString .. " " or ""
+				tooltip:AddLine(string.format("%s:", item.itemSlot), string.format(itemFormat, item.itemTexture, 22, ITEM_QUALITY_COLORS[item.itemQuality].color:GenerateHexColor(), item.itemName, upgrade, level))
 			end
 		end
 	end
