@@ -512,11 +512,11 @@ local function UpdateILevel(charInfo)
 end
 
 local upgradeTrackColors = {
-	[970] = "ffffffff", -- Explorer
-	[971] = "ff1eff00", -- Adventurer
-	[972] = "ff0070dd", -- Veteran
-	[973] = "ffb399ff", -- Champion
-	[974] = "ffed646f", -- Hero
+	[970] = "ffaaaaaa", -- Explorer
+	[971] = "ffffffff", -- Adventurer
+	[972] = "ff00e68a", -- Veteran
+	[973] = "ff00b3ff", -- Champion
+	[974] = "ffff66ff", -- Hero
 	[978] = "ffff8000", -- Myth
 }
 
@@ -540,14 +540,14 @@ local function GetItemUpgradeString(itemLink)
 
 	local trackID = itemUpgradeInfo.trackStringID
 	local track = itemUpgradeInfo.trackString and itemUpgradeInfo.trackString:match("^.[\128-\191]*") or ""
-	local rank = string.format("%d/%d", itemUpgradeInfo.currentLevel, itemUpgradeInfo.maxLevel)
+	local rank = string.format("%d/%d%s", itemUpgradeInfo.currentLevel, itemUpgradeInfo.maxLevel, track)
 	local color = upgradeTrackColors[trackID] and upgradeTrackCurve:Evaluate(trackID) or CreateColorFromHexString("ff69ccf0")
 
-	if itemUpgradeInfo.currentLevel == itemUpgradeInfo.maxLevel then
-		return color:WrapTextInColorCode("[") .. "|cff00ff00" .. rank .. "|r" .. color:WrapTextInColorCode(track .. "]")
+	if itemUpgradeInfo.currentLevel >= itemUpgradeInfo.maxLevel then
+		return "|cff00ff00[|r" .. color:WrapTextInColorCode(rank) .. "|cff00ff00]|r"
 	end
 
-	return color:WrapTextInColorCode("[" .. rank .. track .. "]")
+	return color:WrapTextInColorCode("[" .. rank .. "]")
 end
 
 local function UpdateEquip(charInfo, ...)
